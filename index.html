@@ -1,0 +1,1378 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Liber · A Digital Reading Sanctuary</title>
+
+<script src="https://cdn.tailwindcss.com"></script>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;500;600;700&family=Outfit:wght@200;300;400;500;600;700&family=Crimson+Pro:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/epubjs/0.3.93/epub.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+
+<style>
+  :root{
+    --bg:#13100c; --bg-2:#1c1611; --bg-3:#2a2017;
+    --fg:#f4ead8; --fg-muted:#a89888; --fg-dim:#6f5f4d;
+    --accent:#d4a574; --accent-2:#b8864d; --accent-deep:#8a5a2a;
+    --paper:#f5ecd9; --paper-aged:#e8d9b8; --paper-white:#fafaf2; --paper-sepia:#e4d3a8;
+    --leather:#4a2f1a; --leather-dark:#2d1b0d;
+    --shadow:rgba(0,0,0,0.6); --border:rgba(212,165,116,0.2);
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--fg);font-family:'Outfit',sans-serif;overflow:hidden;height:100vh;width:100vw}
+  
+  .atmosphere{position:fixed;inset:0;pointer-events:none;z-index:1;overflow:hidden}
+  .atmosphere::before{content:'';position:absolute;inset:0;background:
+    radial-gradient(ellipse at 15% 25%,rgba(212,165,116,0.10) 0%,transparent 45%),
+    radial-gradient(ellipse at 85% 70%,rgba(138,90,42,0.08) 0%,transparent 50%),
+    radial-gradient(ellipse at 50% 110%,rgba(184,134,77,0.06) 0%,transparent 60%)}
+  .atmosphere::after{content:'';position:absolute;inset:0;background:
+    repeating-linear-gradient(45deg,transparent,transparent 2px,rgba(255,255,255,0.008) 2px,rgba(255,255,255,0.008) 4px);
+    mix-blend-mode:overlay}
+  .dust{position:absolute;background:rgba(212,165,116,0.6);border-radius:50%;pointer-events:none;filter:blur(0.5px)}
+  @keyframes drift{
+    0%{transform:translate(0,0);opacity:0}
+    10%{opacity:0.8}
+    50%{transform:translate(var(--dx,40px),var(--dy,-80px));opacity:0.4}
+    90%{opacity:0.6}
+    100%{transform:translate(calc(var(--dx,40px) * 2),calc(var(--dy,-80px) * 2));opacity:0}
+  }
+  .vignette{position:fixed;inset:0;pointer-events:none;z-index:2;background:radial-gradient(ellipse at center,transparent 40%,rgba(0,0,0,0.5) 100%)}
+  
+  .screen{position:fixed;inset:0;z-index:10;opacity:0;visibility:hidden;transition:opacity 0.6s ease,visibility 0.6s ease;overflow-y:auto;overflow-x:hidden}
+  .screen.active{opacity:1;visibility:visible}
+  
+  #landing{display:flex;flex-direction:column}
+  .nav{display:flex;justify-content:space-between;align-items:center;padding:24px 48px;position:relative;z-index:5}
+  .logo{font-family:'Cormorant Garamond',serif;font-size:28px;font-weight:600;letter-spacing:0.15em;color:var(--accent);display:flex;align-items:center;gap:12px}
+  .logo::before{content:'';width:32px;height:1px;background:var(--accent);display:inline-block}
+  .nav-actions{display:flex;gap:24px;align-items:center;font-size:13px;color:var(--fg-muted);letter-spacing:0.1em;text-transform:uppercase}
+  .nav-actions a{color:inherit;text-decoration:none;transition:color 0.3s}
+  .nav-actions a:hover{color:var(--accent)}
+  
+  .hero{flex:1;display:grid;grid-template-columns:1.1fr 1fr;gap:60px;align-items:center;padding:20px 80px 60px;max-width:1500px;margin:0 auto;width:100%}
+  .hero-text h1{font-family:'Cormorant Garamond',serif;font-size:clamp(48px,6vw,88px);font-weight:500;line-height:0.95;letter-spacing:-0.02em;margin:0 0 24px;color:var(--fg)}
+  .hero-text h1 em{font-style:italic;color:var(--accent);font-weight:400}
+  .hero-text .lead{font-size:18px;line-height:1.6;color:var(--fg-muted);max-width:480px;margin:0 0 40px}
+  
+  .upload-zone{border:1.5px dashed rgba(212,165,116,0.3);border-radius:4px;padding:40px;text-align:center;cursor:pointer;transition:all 0.4s ease;background:rgba(28,22,17,0.4);backdrop-filter:blur(10px);position:relative;overflow:hidden}
+  .upload-zone::before{content:'';position:absolute;inset:0;background:linear-gradient(135deg,transparent 30%,rgba(212,165,116,0.05) 50%,transparent 70%);transform:translateX(-100%);transition:transform 0.6s ease}
+  .upload-zone:hover{border-color:var(--accent);background:rgba(212,165,116,0.06);transform:translateY(-2px)}
+  .upload-zone:hover::before{transform:translateX(100%)}
+  .upload-zone.drag-over{border-color:var(--accent);background:rgba(212,165,116,0.12);transform:scale(1.02)}
+  .upload-zone i{font-size:36px;color:var(--accent);margin-bottom:16px;display:block}
+  .upload-zone p{margin:0;color:var(--fg);font-size:16px}
+  .upload-zone .hint{margin-top:8px;font-size:12px;color:var(--fg-dim);letter-spacing:0.15em;text-transform:uppercase}
+  
+  .sample-btn{margin-top:20px;background:transparent;border:none;color:var(--fg-muted);font-size:14px;cursor:pointer;padding:12px 0;font-family:inherit;letter-spacing:0.05em;transition:color 0.3s;display:flex;align-items:center;gap:10px}
+  .sample-btn:hover{color:var(--accent)}
+  .sample-btn i{transition:transform 0.3s}
+  .sample-btn:hover i{transform:translateX(4px)}
+  
+  .hero-visual{position:relative;height:500px;display:flex;align-items:center;justify-content:center;perspective:1500px}
+  .floating-book{width:280px;height:380px;position:relative;transform-style:preserve-3d;animation:floatBook 8s ease-in-out infinite;transform:rotateY(-25deg) rotateX(8deg)}
+  @keyframes floatBook{0%,100%{transform:rotateY(-25deg) rotateX(8deg) translateY(0)}50%{transform:rotateY(-20deg) rotateX(5deg) translateY(-20px)}}
+  .floating-book .cover-face{position:absolute;inset:0;background:linear-gradient(135deg,#3a2818 0%,#2d1b0d 100%);border-radius:2px 6px 6px 2px;box-shadow:0 30px 60px rgba(0,0,0,0.6),inset 0 0 60px rgba(0,0,0,0.4);padding:50px 30px;display:flex;flex-direction:column;justify-content:space-between}
+  .floating-book .cover-face::before{content:'';position:absolute;inset:8px;border:1px solid rgba(212,165,116,0.3);border-radius:2px}
+  .floating-book .cover-face::after{content:'';position:absolute;left:0;top:0;bottom:0;width:8px;background:linear-gradient(90deg,rgba(0,0,0,0.6),transparent)}
+  .floating-book .ornament{font-size:36px;color:var(--accent);text-align:center;font-family:'Cormorant Garamond',serif}
+  .floating-book .cover-title{font-family:'Cormorant Garamond',serif;color:var(--accent);font-size:24px;text-align:center;line-height:1.2;font-weight:500;letter-spacing:0.02em}
+  .floating-book .cover-author{text-align:center;color:var(--fg-muted);font-size:11px;letter-spacing:0.3em;text-transform:uppercase}
+  .floating-book .pages-edge{position:absolute;right:-6px;top:4px;bottom:4px;width:6px;background:repeating-linear-gradient(0deg,#f5ecd9,#f5ecd9 1px,#d4c5a0 1px,#d4c5a0 2px);transform:rotateY(90deg);transform-origin:left center;border-radius:0 2px 2px 0}
+  
+  .features-strip{display:grid;grid-template-columns:repeat(4,1fr);gap:30px;padding:40px 80px 60px;max-width:1500px;margin:0 auto;width:100%;border-top:1px solid var(--border);padding-top:50px}
+  .feature{display:flex;flex-direction:column;gap:10px}
+  .feature i{font-size:22px;color:var(--accent)}
+  .feature h4{margin:0;font-family:'Cormorant Garamond',serif;font-size:18px;font-weight:500;color:var(--fg)}
+  .feature p{margin:0;font-size:13px;color:var(--fg-muted);line-height:1.5}
+  
+  .modal-overlay{position:fixed;inset:0;background:rgba(10,8,5,0.85);backdrop-filter:blur(20px);z-index:100;display:flex;align-items:center;justify-content:center;opacity:0;visibility:hidden;transition:all 0.4s ease;padding:20px}
+  .modal-overlay.active{opacity:1;visibility:visible}
+  .modal-content{background:linear-gradient(180deg,var(--bg-2),var(--bg));border:1px solid var(--border);border-radius:8px;max-width:1100px;width:100%;max-height:90vh;overflow-y:auto;padding:40px;box-shadow:0 30px 80px rgba(0,0,0,0.8);transform:translateY(20px);transition:transform 0.4s ease}
+  .modal-overlay.active .modal-content{transform:translateY(0)}
+  .modal-title{font-family:'Cormorant Garamond',serif;font-size:36px;font-weight:500;margin:0 0 8px;color:var(--fg)}
+  .modal-subtitle{color:var(--fg-muted);margin:0 0 32px;font-size:14px;letter-spacing:0.05em}
+  .customize-grid{display:grid;grid-template-columns:1fr 1.2fr;gap:40px;align-items:start}
+  .preview-area{position:relative;background:radial-gradient(ellipse at center,rgba(212,165,116,0.08),transparent 70%);border-radius:6px;padding:30px;min-height:400px;display:flex;align-items:center;justify-content:center;perspective:1500px;border:1px solid var(--border)}
+  .preview-book{width:200px;height:280px;position:relative;transform-style:preserve-3d;transform:rotateY(-20deg) rotateX(5deg);transition:transform 0.6s ease}
+  .preview-book .pc-cover{position:absolute;inset:0;border-radius:2px 4px 4px 2px;padding:24px 18px;display:flex;flex-direction:column;justify-content:space-between;box-shadow:0 20px 40px rgba(0,0,0,0.5)}
+  .preview-book .pc-cover::before{content:'';position:absolute;left:0;top:0;bottom:0;width:6px;background:linear-gradient(90deg,rgba(0,0,0,0.5),transparent)}
+  .preview-book .pc-ornament{text-align:center;font-family:'Cormorant Garamond',serif;color:var(--accent)}
+  .preview-book .pc-title{font-family:'Cormorant Garamond',serif;text-align:center;font-size:16px;line-height:1.2;font-weight:500}
+  .preview-book .pc-author{text-align:center;font-size:9px;letter-spacing:0.2em;text-transform:uppercase}
+  .preview-book .pc-edge{position:absolute;right:-4px;top:3px;bottom:3px;width:4px;background:repeating-linear-gradient(0deg,#f5ecd9,#f5ecd9 1px,#c9b88a 1px,#c9b88a 2px);transform:rotateY(90deg);transform-origin:left}
+  
+  .options-area{display:flex;flex-direction:column;gap:28px}
+  .option-group label{display:block;font-size:11px;letter-spacing:0.2em;text-transform:uppercase;color:var(--fg-muted);margin-bottom:12px;font-weight:500}
+  .option-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+  .option-card{padding:14px 16px;border:1px solid var(--border);border-radius:4px;cursor:pointer;transition:all 0.3s ease;background:rgba(28,22,17,0.4);display:flex;align-items:center;gap:12px}
+  .option-card:hover{border-color:rgba(212,165,116,0.5);background:rgba(212,165,116,0.04)}
+  .option-card.selected{border-color:var(--accent);background:rgba(212,165,116,0.1)}
+  .option-card .swatch{width:24px;height:24px;border-radius:3px;flex-shrink:0;border:1px solid rgba(255,255,255,0.1)}
+  .option-card .opt-name{font-size:14px;color:var(--fg)}
+  .option-card .opt-desc{font-size:11px;color:var(--fg-dim);margin-top:2px}
+  
+  .start-reading-btn{margin-top:8px;background:linear-gradient(135deg,var(--accent),var(--accent-2));color:var(--bg);border:none;padding:18px 32px;font-family:inherit;font-size:14px;font-weight:600;letter-spacing:0.15em;text-transform:uppercase;cursor:pointer;border-radius:4px;transition:all 0.3s ease;box-shadow:0 10px 30px rgba(212,165,116,0.3)}
+  .start-reading-btn:hover{transform:translateY(-2px);box-shadow:0 15px 40px rgba(212,165,116,0.4)}
+  .start-reading-btn:disabled{opacity:0.5;cursor:not-allowed}
+  
+  #reader{display:flex;flex-direction:column;background:radial-gradient(ellipse at center,#1a1410 0%,#0d0a07 100%)}
+  .reader-header{display:flex;justify-content:space-between;align-items:center;padding:18px 32px;border-bottom:1px solid var(--border);background:rgba(19,16,12,0.6);backdrop-filter:blur(20px);z-index:5}
+  .reader-header button{background:transparent;border:1px solid var(--border);color:var(--fg-muted);width:40px;height:40px;border-radius:4px;cursor:pointer;transition:all 0.3s ease;display:flex;align-items:center;justify-content:center}
+  .reader-header button:hover{color:var(--accent);border-color:var(--accent);background:rgba(212,165,116,0.05)}
+  .book-info{text-align:center;flex:1}
+  .book-info .book-title{font-family:'Cormorant Garamond',serif;font-size:18px;color:var(--fg);font-weight:500}
+  .book-info .book-author{font-size:11px;color:var(--fg-muted);letter-spacing:0.15em;text-transform:uppercase;margin-top:2px}
+  
+  .reader-main{flex:1;position:relative;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:20px}
+  
+  .book-stage{position:relative;width:100%;height:100%;display:flex;align-items:center;justify-content:center;perspective:2500px;perspective-origin:50% 40%}
+  .desk-surface{position:absolute;bottom:10%;left:50%;transform:translateX(-50%) rotateX(75deg);width:80%;max-width:900px;height:300px;background:radial-gradient(ellipse at center,rgba(74,47,26,0.4) 0%,transparent 70%);filter:blur(20px);pointer-events:none}
+  .book-shadow{position:absolute;bottom:15%;left:50%;transform:translateX(-50%);width:60%;max-width:700px;height:40px;background:radial-gradient(ellipse at center,rgba(0,0,0,0.5) 0%,transparent 70%);filter:blur(15px);pointer-events:none}
+  
+  .book-3d{position:relative;transform-style:preserve-3d;transform:rotateX(6deg);transition:transform 0.6s ease}
+  .book-3d.mobile{transform:rotateX(4deg)}
+  
+  .page-edges{position:absolute;top:0;bottom:0;right:-3px;width:6px;background:repeating-linear-gradient(0deg,#f5ecd9,#f5ecd9 1px,#c9b88a 1px,#c9b88a 2px);border-radius:0 2px 2px 0;box-shadow:1px 0 4px rgba(0,0,0,0.3);transform:translateZ(-0.5px)}
+  .page-edges-left{position:absolute;top:0;bottom:0;left:-3px;width:6px;background:repeating-linear-gradient(0deg,#f5ecd9,#f5ecd9 1px,#c9b88a 1px,#c9b88a 2px);border-radius:2px 0 0 2px;box-shadow:-1px 0 4px rgba(0,0,0,0.3)}
+  
+  .leaves{position:relative;transform-style:preserve-3d;width:100%;height:100%}
+  .leaf{position:absolute;top:0;left:50%;width:50%;height:100%;transform-origin:left center;transform-style:preserve-3d;transition:transform 0.8s cubic-bezier(0.42,0,0.25,1);will-change:transform}
+  .leaf.flipped{transform:rotateY(-180deg)}
+  .leaf.dragging{transition:none;z-index:999 !important}
+  .leaf.mobile-leaf{left:0;width:100%}
+  
+  .page-face{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;overflow:hidden;background:var(--paper);box-shadow:inset 0 0 30px rgba(0,0,0,0.05)}
+  .page-face.back{transform:rotateY(180deg)}
+  
+  /* Paper textures — applied to page-face via the .paper-* class on page-content's parent */
+  .page-face.paper-glossy::before{content:'';position:absolute;inset:0;pointer-events:none;z-index:3;background:linear-gradient(105deg,transparent 40%,rgba(255,255,255,0.15) 50%,transparent 60%);mix-blend-mode:overlay}
+  .page-face.paper-matte::before{content:'';position:absolute;inset:0;pointer-events:none;z-index:3;background:rgba(0,0,0,0.02)}
+  .page-face.paper-textured::before{content:'';position:absolute;inset:0;pointer-events:none;z-index:3;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.3 0 0 0 0 0.2 0 0 0 0 0.1 0 0 0 0.08 0'/%3E%3C/filter%3E%3Crect width='200' height='200' filter='url(%23n)'/%3E%3C/svg%3E");opacity:0.5}
+  .page-face.paper-aged::before{content:'';position:absolute;inset:0;pointer-events:none;z-index:3;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='0.7' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.4 0 0 0 0 0.3 0 0 0 0 0.15 0 0 0 0.15 0'/%3E%3C/filter%3E%3Crect width='200' height='200' filter='url(%23n)'/%3E%3C/svg%3E");opacity:0.6;mix-blend-mode:multiply}
+  
+  .page-face.paper-aged{background:var(--paper-aged) !important}
+  .page-face.paper-white{background:var(--paper-white) !important}
+  .page-face.paper-sepia{background:var(--paper-sepia) !important}
+  
+  .page-face .flip-shadow{position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,rgba(0,0,0,0.3),transparent 30%);opacity:0;transition:opacity 0.3s;z-index:4}
+  .page-face.back .flip-shadow{background:linear-gradient(270deg,rgba(0,0,0,0.3),transparent 30%)}
+  
+  .leaf::after{content:'';position:absolute;top:0;bottom:0;left:0;width:30px;background:linear-gradient(90deg,rgba(0,0,0,0.25),transparent);pointer-events:none;z-index:4;backface-visibility:hidden}
+  .leaf.flipped::after{background:linear-gradient(270deg,rgba(0,0,0,0.25),transparent);left:auto;right:0}
+  
+  .cover-page{background:linear-gradient(135deg,#3a2818 0%,#2d1b0d 100%) !important;color:var(--accent);padding:50px 40px;display:flex;flex-direction:column;justify-content:space-between;text-align:center}
+  .cover-page::before{content:'';position:absolute;inset:12px;border:1px solid rgba(212,165,116,0.25);pointer-events:none}
+  .cover-page .cover-ornament{font-family:'Cormorant Garamond',serif;font-size:42px}
+  .cover-page .cover-title{font-family:'Cormorant Garamond',serif;font-size:28px;line-height:1.2;font-weight:500;color:var(--accent);letter-spacing:0.02em}
+  .cover-page .cover-author{font-size:11px;letter-spacing:0.3em;text-transform:uppercase;color:var(--fg-muted)}
+  .cover-page .cover-bottom{font-family:'Cormorant Garamond',serif;font-style:italic;font-size:13px;color:var(--fg-muted)}
+  
+  .cover-hardcover{background:linear-gradient(135deg,#3a2818 0%,#1f1208 100%) !important;box-shadow:inset 0 0 80px rgba(0,0,0,0.5)}
+  .cover-paperback{background:linear-gradient(135deg,#5a3a25 0%,#3d2615 100%) !important}
+  .cover-leather{background:linear-gradient(135deg,#3d2515 0%,#1f1208 100%) !important}
+  .cover-leather::after{content:'';position:absolute;inset:0;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='100'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='0.05' numOctaves='3'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.4 0'/%3E%3C/filter%3E%3Crect width='100' height='100' filter='url(%23n)'/%3E%3C/svg%3E");opacity:0.6;mix-blend-mode:overlay;pointer-events:none}
+  .cover-modern{background:linear-gradient(135deg,#1a1a1a 0%,#0a0a0a 100%) !important}
+  .cover-modern::before{border:1px solid rgba(255,255,255,0.15) !important}
+  
+  .page-content{padding:60px 55px 70px;height:100%;overflow:hidden;font-family:'Crimson Pro',serif;color:#2d1b0d;position:relative}
+  .page-content.f-serif{font-family:'Crimson Pro',serif}
+  .page-content.f-modern{font-family:'Outfit',sans-serif}
+  .page-content.f-classic{font-family:'Cormorant Garamond',serif}
+  .page-content h2{font-family:'Cormorant Garamond',serif;font-size:24px;font-weight:500;margin:0 0 8px;color:#3d2515}
+  .page-content h3{font-family:'Cormorant Garamond',serif;font-size:18px;font-weight:400;font-style:italic;margin:0 0 24px;color:#6b4a2a;letter-spacing:0.02em}
+  .page-content p{font-size:16px;line-height:1.75;margin:0 0 14px;text-align:justify;hyphens:auto}
+  .page-content p.first-paragraph::first-letter{font-family:'Cormorant Garamond',serif;font-size:54px;float:left;line-height:0.9;margin:6px 8px 0 0;color:#8a5a2a;font-weight:500}
+  .page-content .page-number{position:absolute;bottom:25px;left:0;right:0;text-align:center;font-size:11px;color:#8a6b4a;letter-spacing:0.2em;font-family:'Outfit',sans-serif}
+  .page-content .chapter-mark{font-family:'Cormorant Garamond',serif;font-style:italic;text-align:center;color:#8a5a2a;margin:30px 0;font-size:14px}
+  
+  .pdf-canvas{width:100%;height:100%;object-fit:contain;display:block}
+  
+  .corner-peel{position:absolute;width:60px;height:60px;pointer-events:none;z-index:5;opacity:0;transition:opacity 0.3s}
+  .corner-peel.tr{top:0;right:0;background:linear-gradient(225deg,rgba(0,0,0,0.3) 0%,transparent 50%)}
+  .corner-peel.tl{top:0;left:0;background:linear-gradient(135deg,rgba(0,0,0,0.3) 0%,transparent 50%)}
+  .page-face:hover .corner-peel{opacity:1}
+  
+  .reader-controls{display:flex;align-items:center;gap:24px;padding:16px 32px;border-top:1px solid var(--border);background:rgba(19,16,12,0.6);backdrop-filter:blur(20px);z-index:5}
+  .nav-btn{background:transparent;border:1px solid var(--border);color:var(--fg);width:44px;height:44px;border-radius:50%;cursor:pointer;transition:all 0.3s ease;display:flex;align-items:center;justify-content:center;font-size:14px}
+  .nav-btn:hover:not(:disabled){color:var(--accent);border-color:var(--accent);background:rgba(212,165,116,0.05);transform:scale(1.05)}
+  .nav-btn:disabled{opacity:0.3;cursor:not-allowed}
+  .progress-area{flex:1;display:flex;flex-direction:column;gap:6px}
+  .progress-bar{height:3px;background:rgba(212,165,116,0.15);border-radius:2px;overflow:hidden;cursor:pointer;position:relative}
+  .progress-fill{height:100%;background:linear-gradient(90deg,var(--accent),var(--accent-2));transition:width 0.4s ease;border-radius:2px}
+  .progress-text{display:flex;justify-content:space-between;font-size:11px;color:var(--fg-muted);letter-spacing:0.1em;text-transform:uppercase}
+  
+  .settings-drawer{position:fixed;top:0;right:-380px;bottom:0;width:380px;background:linear-gradient(180deg,var(--bg-2),var(--bg));border-left:1px solid var(--border);z-index:50;transition:right 0.4s cubic-bezier(0.4,0,0.2,1);overflow-y:auto;padding:30px}
+  .settings-drawer.open{right:0;box-shadow:-20px 0 60px rgba(0,0,0,0.5)}
+  .settings-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:30px;padding-bottom:20px;border-bottom:1px solid var(--border)}
+  .settings-header h3{font-family:'Cormorant Garamond',serif;font-size:24px;margin:0;font-weight:500}
+  .settings-close{background:transparent;border:none;color:var(--fg-muted);font-size:20px;cursor:pointer;transition:color 0.3s}
+  .settings-close:hover{color:var(--accent)}
+  
+  .loading-overlay{position:fixed;inset:0;background:rgba(10,8,5,0.92);backdrop-filter:blur(10px);z-index:200;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:24px;opacity:0;visibility:hidden;transition:all 0.3s ease}
+  .loading-overlay.active{opacity:1;visibility:visible}
+  .loading-book{width:60px;height:80px;position:relative;perspective:200px}
+  .loading-book .lb-page{position:absolute;inset:0;background:var(--accent);border-radius:2px;animation:flipPage 1.5s infinite ease-in-out;transform-origin:left center;backface-visibility:hidden}
+  .loading-book .lb-page:nth-child(2){animation-delay:0.2s;background:var(--accent-2)}
+  .loading-book .lb-page:nth-child(3){animation-delay:0.4s;background:var(--accent-deep)}
+  @keyframes flipPage{0%,50%{transform:rotateY(0)}100%{transform:rotateY(-160deg)}}
+  .loading-text{font-family:'Cormorant Garamond',serif;font-size:20px;color:var(--accent);font-style:italic}
+  .loading-progress{font-size:12px;color:var(--fg-muted);letter-spacing:0.2em;text-transform:uppercase}
+  
+  #toast-container{position:fixed;bottom:30px;left:50%;transform:translateX(-50%);z-index:300;display:flex;flex-direction:column;gap:10px;pointer-events:none}
+  .toast{background:var(--bg-2);border:1px solid var(--border);color:var(--fg);padding:14px 24px;border-radius:4px;font-size:14px;box-shadow:0 10px 30px rgba(0,0,0,0.5);opacity:0;transform:translateY(20px);transition:all 0.3s ease;display:flex;align-items:center;gap:12px;pointer-events:auto}
+  .toast.show{opacity:1;transform:translateY(0)}
+  .toast.error{border-color:rgba(220,100,80,0.5);color:#f4c8b8}
+  .toast.error i{color:#dc6450}
+  .toast.success{border-color:rgba(120,200,150,0.4)}
+  .toast.success i{color:#78c896}
+  .toast i{color:var(--accent)}
+  
+  @media (max-width:768px){
+    .nav{padding:16px 20px}
+    .nav-actions{display:none}
+    .hero{grid-template-columns:1fr;gap:30px;padding:20px 20px 40px}
+    .hero-visual{display:none}
+    .features-strip{grid-template-columns:1fr 1fr;gap:20px;padding:30px 20px}
+    .modal-content{padding:24px}
+    .customize-grid{grid-template-columns:1fr;gap:24px}
+    .preview-area{min-height:300px}
+    .reader-header{padding:14px 16px}
+    .reader-main{padding:10px}
+    .reader-controls{padding:12px 16px;gap:12px}
+    .book-info .book-title{font-size:14px}
+    .book-info .book-author{font-size:9px}
+    .settings-drawer{width:100%;right:-100%}
+    .page-content{padding:40px 30px 50px}
+    .page-content p{font-size:14px}
+  }
+  
+  ::-webkit-scrollbar{width:6px;height:6px}
+  ::-webkit-scrollbar-track{background:transparent}
+  ::-webkit-scrollbar-thumb{background:rgba(212,165,116,0.2);border-radius:3px}
+  ::-webkit-scrollbar-thumb:hover{background:rgba(212,165,116,0.4)}
+</style>
+</head>
+<body>
+
+<div class="atmosphere"><div id="dust-container"></div></div>
+<div class="vignette"></div>
+
+<!-- ============ LANDING SCREEN ============ -->
+<section id="landing" class="screen active">
+  <nav class="nav">
+    <div class="logo">LIBER</div>
+    <div class="nav-actions">
+      <a href="#" onclick="event.preventDefault()">Library</a>
+      <a href="#" onclick="event.preventDefault()">About</a>
+      <a href="#" onclick="event.preventDefault()">Contact</a>
+    </div>
+  </nav>
+  
+  <main class="hero">
+    <div class="hero-text">
+      <h1>Read any book.<br><em>Beautifully.</em></h1>
+      <p class="lead">A digital sanctuary for your books. Upload a PDF or EPUB and step into a reading experience built to feel like the real thing — page weight, paper grain, and the quiet ritual of turning a page.</p>
+      
+      <div class="upload-zone" id="upload-zone">
+        <i class="fa-solid fa-cloud-arrow-up"></i>
+        <p>Drop your book here, or click to browse</p>
+        <p class="hint">PDF · EPUB</p>
+        <input type="file" id="file-input" accept=".pdf,.epub,application/pdf,application/epub+zip" hidden>
+      </div>
+      
+      <button class="sample-btn" id="sample-btn">
+        <span>Or wander into our sample library</span>
+        <i class="fa-solid fa-arrow-right"></i>
+      </button>
+    </div>
+    
+    <div class="hero-visual">
+      <div class="floating-book">
+        <div class="cover-face">
+          <div class="ornament">❦</div>
+          <div>
+            <div class="cover-title">The Quiet<br>Architecture<br>of Pages</div>
+          </div>
+          <div class="cover-author">Anonymous</div>
+        </div>
+        <div class="pages-edge"></div>
+      </div>
+    </div>
+  </main>
+  
+  <div class="features-strip">
+    <div class="feature">
+      <i class="fa-solid fa-hand-pointer"></i>
+      <h4>Drag to turn</h4>
+      <p>Grab any corner. Pages respond to your touch with real weight and physics.</p>
+    </div>
+    <div class="feature">
+      <i class="fa-solid fa-feather"></i>
+      <h4>Choose your paper</h4>
+      <p>Glossy, matte, textured or aged — make every book feel the way you like.</p>
+    </div>
+    <div class="feature">
+      <i class="fa-solid fa-mobile-screen"></i>
+      <h4>Reads on any shelf</h4>
+      <p>From desktop to phone, the experience reshapes itself without losing soul.</p>
+    </div>
+    <div class="feature">
+      <i class="fa-solid fa-shield-halved"></i>
+      <h4>Yours alone</h4>
+      <p>Files never leave your browser. Everything happens locally, privately.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============ CUSTOMIZE MODAL ============ -->
+<div class="modal-overlay" id="customize-modal">
+  <div class="modal-content">
+    <h2 class="modal-title">Curate your reading</h2>
+    <p class="modal-subtitle">Choose the cover and paper that suit this book.</p>
+    
+    <div class="customize-grid">
+      <div class="preview-area">
+        <div class="preview-book" id="preview-book">
+          <div class="pc-cover" id="pc-cover">
+            <div class="pc-ornament">❦</div>
+            <div class="pc-title" id="pc-title">Book Title</div>
+            <div class="pc-author" id="pc-author">Author</div>
+          </div>
+          <div class="pc-edge"></div>
+        </div>
+      </div>
+      
+      <div class="options-area">
+        <div class="option-group">
+          <label>Cover Style</label>
+          <div class="option-grid" id="cover-options"></div>
+        </div>
+        
+        <div class="option-group">
+          <label>Paper Type</label>
+          <div class="option-grid" id="paper-options"></div>
+        </div>
+        
+        <div class="option-group">
+          <label>Page Color</label>
+          <div class="option-grid" id="color-options"></div>
+        </div>
+        
+        <div class="option-group">
+          <label>Reading Font</label>
+          <div class="option-grid" id="font-options"></div>
+        </div>
+        
+        <button class="start-reading-btn" id="start-reading-btn">Begin Reading</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ READER SCREEN ============ -->
+<section id="reader" class="screen">
+  <header class="reader-header">
+    <button id="back-btn" title="Back to library"><i class="fa-solid fa-arrow-left"></i></button>
+    <div class="book-info">
+      <div class="book-title" id="reader-title">Book Title</div>
+      <div class="book-author" id="reader-author">Author</div>
+    </div>
+    <button id="settings-btn" title="Settings"><i class="fa-solid fa-sliders"></i></button>
+  </header>
+  
+  <main class="reader-main">
+    <div class="book-stage" id="book-stage">
+      <div class="desk-surface"></div>
+      <div class="book-shadow"></div>
+      <div class="book-3d" id="book-3d">
+        <div class="leaves" id="leaves"></div>
+      </div>
+    </div>
+  </main>
+  
+  <footer class="reader-controls">
+    <button class="nav-btn" id="prev-btn" title="Previous page"><i class="fa-solid fa-chevron-left"></i></button>
+    <div class="progress-area">
+      <div class="progress-bar" id="progress-bar">
+        <div class="progress-fill" id="progress-fill"></div>
+      </div>
+      <div class="progress-text">
+        <span id="page-current">Page 1</span>
+        <span id="page-total">of 100</span>
+      </div>
+    </div>
+    <button class="nav-btn" id="next-btn" title="Next page"><i class="fa-solid fa-chevron-right"></i></button>
+  </footer>
+  
+  <aside class="settings-drawer" id="settings-drawer">
+    <div class="settings-header">
+      <h3>Reading Settings</h3>
+      <button class="settings-close" id="settings-close"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    
+    <div class="options-area">
+      <div class="option-group">
+        <label>Cover Style</label>
+        <div class="option-grid" id="settings-cover"></div>
+      </div>
+      <div class="option-group">
+        <label>Paper Type</label>
+        <div class="option-grid" id="settings-paper"></div>
+      </div>
+      <div class="option-group">
+        <label>Page Color</label>
+        <div class="option-grid" id="settings-color"></div>
+      </div>
+      <div class="option-group">
+        <label>Reading Font</label>
+        <div class="option-grid" id="settings-font"></div>
+      </div>
+    </div>
+  </aside>
+</section>
+
+<!-- ============ LOADING ============ -->
+<div class="loading-overlay" id="loading-overlay">
+  <div class="loading-book">
+    <div class="lb-page"></div>
+    <div class="lb-page"></div>
+    <div class="lb-page"></div>
+  </div>
+  <div class="loading-text" id="loading-text">Opening your book…</div>
+  <div class="loading-progress" id="loading-progress">Please wait</div>
+</div>
+
+<!-- ============ TOASTS ============ -->
+<div id="toast-container"></div>
+
+<script>
+/* ===========================================================
+   LIBER · Digital Book Reader
+   =========================================================== */
+
+if (window.pdfjsLib) {
+  pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+}
+
+/* ===== State ===== */
+const state = {
+  screen: 'landing',
+  book: null,
+  currentLeaf: 0,
+  totalLeaves: 0,
+  isMobile: window.innerWidth < 768,
+  isAnimating: false,
+  drag: null,
+  customization: {
+    cover: 'leather',
+    paper: 'matte',
+    color: 'cream',
+    font: 'serif'
+  }
+};
+
+/* ===== Sample Book Content ===== */
+const SAMPLE_BOOK = {
+  title: "The Quiet Architecture of Pages",
+  author: "Anonymous",
+  pages: [
+    `<div class="cover-page">
+      <div class="cover-ornament">❦</div>
+      <div>
+        <div class="cover-title">The Quiet<br>Architecture<br>of Pages</div>
+      </div>
+      <div>
+        <div class="cover-author">Anonymous</div>
+        <div class="cover-bottom" style="margin-top:12px">Liber Press · MMXXIV</div>
+      </div>
+    </div>`,
+    `<div class="page-content">
+      <div style="text-align:center;margin-top:80px">
+        <h2 style="font-size:32px;margin-bottom:12px">The Quiet Architecture<br>of Pages</h2>
+        <h3 style="margin-bottom:60px">Notes on the ritual of reading</h3>
+        <div style="font-family:'Cormorant Garamond',serif;font-style:italic;color:#6b4a2a;margin:30px 0">❦</div>
+        <p style="text-align:center;font-style:italic;color:#6b4a2a">Anonymous</p>
+        <p style="text-align:center;font-size:13px;letter-spacing:0.2em;text-transform:uppercase;color:#8a6b4a;margin-top:40px">Liber Press</p>
+      </div>
+    </div>`,
+    `<div class="page-content">
+      <div style="display:flex;align-items:center;justify-content:center;height:100%;text-align:center">
+        <div>
+          <p style="font-family:'Cormorant Garamond',serif;font-style:italic;font-size:20px;color:#3d2515;line-height:1.8">
+            For those who keep<br>
+            their shelves within reach,<br>
+            and their books within memory.
+          </p>
+        </div>
+      </div>
+    </div>`,
+    `<div class="page-content">
+      <div class="chapter-mark">Chapter I</div>
+      <h2>The First Page</h2>
+      <p class="first-paragraph">There is a particular silence that lives between the covers of a book — not the absence of sound, but the presence of attention. It is the silence of a room waiting to be entered, of a conversation about to begin.</p>
+      <p>When we open a book for the first time, we perform a small ceremony. We hold the spine. We let the pages fall open of their own weight. We breathe in the particular scent of paper and ink — a scent that, more than any other, carries the promise of being elsewhere.</p>
+      <p>The first page is a threshold. We stand there for a moment, hesitant, the way we might hesitate at the edge of a forest. The trees are taller than we expected. The light inside is different.</p>
+      <div class="page-number">i</div>
+    </div>`,
+    `<div class="page-content">
+      <p>And then we step in. The first sentence takes us by the hand. It might be firm or gentle, certain or wandering. It might address us directly, or pretend we are not there at all. But it always takes us by the hand.</p>
+      <p>Some books begin with a confession. Others with a landscape, a name, a question. Some begin with the weather, as if to say: <em>here is a world, and we are inside it now.</em> The weather is never accidental. It is the mood of the book, made visible.</p>
+      <p>I have sometimes closed a book after reading only its first paragraph, not because I disliked it, but because I wanted to hold that moment a little longer — the moment of arrival, before the story has yet asked anything of me.</p>
+      <div class="page-number">ii</div>
+    </div>`,
+    `<div class="page-content">
+      <div class="chapter-mark">Chapter II</div>
+      <h2>The Margin</h2>
+      <p class="first-paragraph">A page is not only what is printed upon it. The white space around the text is part of the page too — and in that white space, generations of readers have left their quiet marks.</p>
+      <p>A pencil line under a sentence. A small cross in the corner. A word, written sideways, that someone wanted to remember. The margins of old books are graveyards of attention, libraries of one.</p>
+      <p>I have a copy of a book that once belonged to a stranger. In the margin of page forty-seven, they have written a single word: <em>yes.</em> I do not know what sentence prompted it. I have tried to guess. But the yes stands alone, agreed to something, and now I agree to it as well, every time I pass that page.</p>
+      <div class="page-number">iii</div>
+    </div>`,
+    `<div class="page-content">
+      <p>To read a book that someone else has read before you is to read it in two voices. There is the voice in your head, and there is the trace of another voice — sometimes literal, sometimes only felt — that has been here before yours.</p>
+      <p>The most generous thing a reader can leave behind is not an opinion but a question. A question in a margin is an invitation. It says: <em>I did not understand this either. I stopped here. Will you stop too?</em></p>
+      <p>And so we stop. And the book becomes, briefly, a conversation across years.</p>
+      <div class="page-number">iv</div>
+    </div>`,
+    `<div class="page-content">
+      <div class="chapter-mark">Chapter III</div>
+      <h2>The Spine</h2>
+      <p class="first-paragraph">A book is a small architecture. It has a foundation — the cover — and a roof. It has walls made of pages, and a corridor down its center, which is the spine.</p>
+      <p>The spine is what we hold. It is the part of the book that takes the weight of our grip, the part that cracks softly the first time we open a new book, the part that learns, over years, to fall open at our favorite pages.</p>
+      <p>Some spines are stiff. They resist. They want to stay closed. Others are loose and welcoming, broken in by other hands. A secondhand book often opens itself at the page its previous owner loved most. We inherit the shape of someone else's reading.</p>
+      <div class="page-number">v</div>
+    </div>`,
+    `<div class="page-content">
+      <p>The physical book is sometimes dismissed as a vehicle for the text — a container, no more. But the container shapes what it holds. The weight of a book in the hand is part of its meaning. The thickness of a novel is part of its promise. We do not read the same way when the book is heavy as when it is light.</p>
+      <p>And the spine, that narrow strip of cloth or leather or paper, is the book's face when it is not being read. It is what we see when the book sits on the shelf, waiting. A shelf of spines is a shelf of postponed intentions.</p>
+      <div class="page-number">vi</div>
+    </div>`,
+    `<div class="page-content">
+      <div class="chapter-mark">Chapter IV</div>
+      <h2>The Last Page</h2>
+      <p class="first-paragraph">There is a particular sadness to the last page of a good book. Not because the ending is sad — sometimes it is joyful — but because the conversation is ending. The voices that have kept us company will fall silent.</p>
+      <p>We read the last page slowly, even when it is written quickly. We notice the white space growing at the bottom of the page. We feel the pages on the right side of the book thinning, thinning, until there is only one left, and then none.</p>
+      <p>Closing the book is its own ceremony. Some readers snap it shut. Others lower the cover gently, as if tucking someone in. I am of the second kind. I let my hand rest on the closed cover for a moment. I let the book settle.</p>
+      <div class="page-number">vii</div>
+    </div>`,
+    `<div class="page-content">
+      <p>And then — what? The book is over, but the reading is not. The reading continues, in the hours and days that follow, in the way the book returns to us at odd moments: a sentence remembered while washing dishes, a character's face glimpsed in a crowd, a phrase that suddenly makes sense years later.</p>
+      <p>A book read is a book half-written. The other half is written by us, in the long silence after the last page.</p>
+      <div style="text-align:center;margin-top:60px;font-family:'Cormorant Garamond',serif;font-style:italic;color:#6b4a2a">❦</div>
+      <div class="page-number">viii</div>
+    </div>`,
+    `<div class="page-content" style="display:flex;align-items:center;justify-content:center">
+      <div style="text-align:center;color:#8a6b4a">
+        <p style="font-family:'Cormorant Garamond',serif;font-style:italic;font-size:18px;line-height:1.8">
+          "A book is a small architecture.<br>
+          We live in it for a while,<br>
+          and we are changed by the dwelling."
+        </p>
+      </div>
+    </div>`,
+    `<div class="cover-page" style="display:flex;align-items:center;justify-content:center">
+      <div class="cover-ornament" style="font-size:48px;opacity:0.6">❦</div>
+    </div>`
+  ]
+};
+
+/* ===== Atmosphere: Dust Motes ===== */
+function createAtmosphere() {
+  const container = document.getElementById('dust-container');
+  for (let i = 0; i < 30; i++) {
+    const dust = document.createElement('div');
+    dust.className = 'dust';
+    const size = 1 + Math.random() * 2.5;
+    dust.style.width = size + 'px';
+    dust.style.height = size + 'px';
+    dust.style.left = Math.random() * 100 + '%';
+    dust.style.top = Math.random() * 100 + '%';
+    dust.style.setProperty('--dx', (Math.random() * 80 - 40) + 'px');
+    dust.style.setProperty('--dy', -(50 + Math.random() * 100) + 'px');
+    dust.style.animation = `drift ${15 + Math.random() * 15}s infinite ease-in-out`;
+    dust.style.animationDelay = -Math.random() * 20 + 's';
+    dust.style.opacity = 0.3 + Math.random() * 0.5;
+    container.appendChild(dust);
+  }
+}
+
+/* ===== Toast ===== */
+function showToast(message, type = 'info', duration = 3000) {
+  const container = document.getElementById('toast-container');
+  const toast = document.createElement('div');
+  toast.className = `toast ${type}`;
+  const icons = { info: 'fa-circle-info', success: 'fa-check-circle', error: 'fa-triangle-exclamation' };
+  toast.innerHTML = `<i class="fa-solid ${icons[type] || icons.info}"></i><span>${message}</span>`;
+  container.appendChild(toast);
+  requestAnimationFrame(() => toast.classList.add('show'));
+  setTimeout(() => {
+    toast.classList.remove('show');
+    setTimeout(() => toast.remove(), 300);
+  }, duration);
+}
+
+/* ===== Loading ===== */
+function showLoading(text = 'Opening your book…', progress = '') {
+  document.getElementById('loading-text').textContent = text;
+  document.getElementById('loading-progress').textContent = progress;
+  document.getElementById('loading-overlay').classList.add('active');
+}
+function hideLoading() {
+  document.getElementById('loading-overlay').classList.remove('active');
+}
+
+/* ===== Screen Management ===== */
+function showScreen(name) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(name).classList.add('active');
+  state.screen = name;
+}
+
+/* ===== File Handling ===== */
+async function handleFile(file) {
+  if (!file) return;
+  const ext = file.name.split('.').pop().toLowerCase();
+  
+  showLoading('Examining your book…');
+  
+  try {
+    let book;
+    if (ext === 'pdf') {
+      book = await parsePdf(file);
+    } else if (ext === 'epub') {
+      book = await parseEpub(file);
+    } else {
+      throw new Error('Unsupported format. Please upload a PDF or EPUB file.');
+    }
+    
+    state.book = book;
+    hideLoading();
+    openCustomizeModal();
+  } catch (err) {
+    console.error(err);
+    hideLoading();
+    showToast(err.message || 'Could not open this file.', 'error');
+  }
+}
+
+/* ===== FIX: parsePdf now converts canvas → data URL → <img> =====
+   Root cause of blank pages: cloneNode(true) on a <canvas> element
+   clones the element's attributes but NOT its bitmap/pixel data.
+   Every cloned canvas was blank. By converting to a data URL and
+   using an <img> element, the src attribute survives cloning.    */
+async function parsePdf(file) {
+  showLoading('Reading pages…', '0%');
+  const arrayBuffer = await file.arrayBuffer();
+  const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+  const pages = [];
+  
+  for (let i = 1; i <= pdf.numPages; i++) {
+    const page = await pdf.getPage(i);
+    const viewport = page.getViewport({ scale: 1.5 });
+    const canvas = document.createElement('canvas');
+    canvas.width = viewport.width;
+    canvas.height = viewport.height;
+    await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
+    
+    // ★ FIX: Convert canvas bitmap to a data URL so it survives cloneNode
+    const dataUrl = canvas.toDataURL('image/png');
+    
+    const wrapper = document.createElement('div');
+    wrapper.className = 'page-content';
+    wrapper.style.padding = '0';
+    const img = document.createElement('img');
+    img.className = 'pdf-canvas';
+    img.src = dataUrl;
+    img.alt = `Page ${i}`;
+    wrapper.appendChild(img);
+    pages.push(wrapper);
+    
+    // Free the canvas to save memory
+    canvas.width = 0;
+    canvas.height = 0;
+    
+    showLoading('Reading pages…', `${Math.round((i / pdf.numPages) * 100)}%`);
+    if (i % 5 === 0) await new Promise(r => setTimeout(r, 0));
+  }
+  
+  let title = file.name.replace(/\.pdf$/i, '');
+  let author = '';
+  try {
+    const meta = await pdf.getMetadata();
+    if (meta.info?.Title) title = meta.info.Title;
+    if (meta.info?.Author) author = meta.info.Author;
+  } catch (e) {}
+  
+  return { title, author: author || 'Unknown', pages, type: 'pdf' };
+}
+
+async function parseEpub(file) {
+  showLoading('Unbinding your book…', 'Loading chapters');
+  const arrayBuffer = await file.arrayBuffer();
+  const book = ePub(arrayBuffer);
+  await book.ready;
+  
+  let title = file.name.replace(/\.epub$/i, '');
+  let author = '';
+  try {
+    title = (await book.loaded.metadata).title || title;
+    author = (await book.loaded.metadata).creator || '';
+  } catch (e) {}
+  
+  const pages = [];
+  const rendition = book.renderTo(document.createElement('div'), { 
+    width: 800, height: 1100, flow: 'paginated', spread: 'none'
+  });
+  await rendition.display();
+  
+  const spine = await book.spine;
+  let chapterCount = 0;
+  let totalChapters = spine.length;
+  
+  for (const item of spine) {
+    showLoading('Reading chapters…', `${chapterCount}/${totalChapters}`);
+    await item.load(book.load.bind(book));
+    
+    const tempDiv = document.createElement('div');
+    tempDiv.style.width = '800px';
+    tempDiv.style.height = '1100px';
+    tempDiv.style.position = 'absolute';
+    tempDiv.style.left = '-9999px';
+    tempDiv.style.top = '0';
+    document.body.appendChild(tempDiv);
+    
+    try {
+      const rend = item.render(tempDiv, 800, 1100);
+      const text = tempDiv.innerText || tempDiv.textContent || '';
+      const paragraphs = text.split(/\n\s*\n/).filter(p => p.trim());
+      
+      let currentPage = [];
+      let wordCount = 0;
+      for (const para of paragraphs) {
+        const words = para.trim().split(/\s+/);
+        if (wordCount + words.length > 300 && currentPage.length > 0) {
+          pages.push(createTextPage(currentPage.join('\n\n')));
+          currentPage = [para];
+          wordCount = words.length;
+        } else {
+          currentPage.push(para);
+          wordCount += words.length;
+        }
+      }
+      if (currentPage.length > 0) {
+        pages.push(createTextPage(currentPage.join('\n\n')));
+      }
+    } catch (e) {
+      console.warn('Chapter render failed', e);
+    }
+    
+    tempDiv.remove();
+    chapterCount++;
+    if (chapterCount % 2 === 0) await new Promise(r => setTimeout(r, 0));
+  }
+  
+  if (pages.length === 0) {
+    throw new Error('Could not extract any pages from this EPUB.');
+  }
+  
+  try {
+    const coverUrl = await book.coverUrl();
+    if (coverUrl) {
+      const coverDiv = document.createElement('div');
+      coverDiv.className = 'page-content';
+      coverDiv.style.padding = '0';
+      const img = document.createElement('img');
+      img.src = coverUrl;
+      img.style.width = '100%';
+      img.style.height = '100%';
+      img.style.objectFit = 'cover';
+      coverDiv.appendChild(img);
+      pages.unshift(coverDiv);
+    }
+  } catch (e) {}
+  
+  return { title, author: author || 'Unknown', pages, type: 'epub' };
+}
+
+function createTextPage(text) {
+  const div = document.createElement('div');
+  div.className = 'page-content';
+  const paras = text.split('\n\n').filter(p => p.trim());
+  div.innerHTML = paras.map((p, i) => 
+    `<p${i === 0 ? ' class="first-paragraph"' : ''}>${escapeHtml(p.trim())}</p>`
+  ).join('');
+  return div;
+}
+
+function escapeHtml(text) {
+  const div = document.createElement('div');
+  div.textContent = text;
+  return div.innerHTML;
+}
+
+/* ===== Customize Modal ===== */
+function openCustomizeModal() {
+  updatePreviewBook();
+  document.getElementById('customize-modal').classList.add('active');
+}
+
+function closeCustomizeModal() {
+  document.getElementById('customize-modal').classList.remove('active');
+}
+
+function updatePreviewBook() {
+  const cover = document.getElementById('pc-cover');
+  const title = document.getElementById('pc-title');
+  const author = document.getElementById('pc-author');
+  
+  cover.className = `pc-cover cover-${state.customization.cover}`;
+  title.textContent = state.book?.title || 'Book Title';
+  author.textContent = state.book?.author ? state.book.author.toUpperCase() : 'AUTHOR';
+}
+
+/* ===== Option Cards Setup ===== */
+function setupAllOptionGroups() {
+  const coverOpts = [
+    { v: 'hardcover', name: 'Hardcover', desc: 'Classic & weighty' },
+    { v: 'paperback', name: 'Paperback', desc: 'Light & flexible' },
+    { v: 'leather', name: 'Leather', desc: 'Rich & textured' },
+    { v: 'modern', name: 'Modern', desc: 'Minimalist' }
+  ];
+  const paperOpts = [
+    { v: 'glossy', name: 'Glossy', desc: 'Smooth shine' },
+    { v: 'matte', name: 'Matte', desc: 'Soft & flat' },
+    { v: 'textured', name: 'Textured', desc: 'Grain feel' },
+    { v: 'aged', name: 'Aged', desc: 'Vintage warmth' }
+  ];
+  const colorOpts = [
+    { v: 'cream', name: 'Cream' },
+    { v: 'white', name: 'White' },
+    { v: 'sepia', name: 'Sepia' }
+  ];
+  const fontOpts = [
+    { v: 'serif', name: 'Serif', family: "'Crimson Pro',serif" },
+    { v: 'classic', name: 'Classic', family: "'Cormorant Garamond',serif" },
+    { v: 'modern', name: 'Modern', family: "'Outfit',sans-serif" }
+  ];
+  
+  const coverSwatches = {
+    hardcover: 'background:linear-gradient(135deg,#3a2818,#1f1208)',
+    paperback: 'background:linear-gradient(135deg,#5a3a25,#3d2615)',
+    leather: 'background:linear-gradient(135deg,#3d2515,#1f1208)',
+    modern: 'background:linear-gradient(135deg,#1a1a1a,#0a0a0a)'
+  };
+  const paperSwatches = {
+    glossy: 'background:linear-gradient(105deg,#fafaf2 40%,#fff 50%,#fafaf2 60%)',
+    matte: 'background:#f5ecd9',
+    textured: 'background:repeating-linear-gradient(45deg,#f5ecd9,#f5ecd9 2px,#e8d9b8 2px,#e8d9b8 3px)',
+    aged: 'background:linear-gradient(135deg,#e8d9b8,#d4c098)'
+  };
+  const colorSwatches = { cream: '#f5ecd9', white: '#fafaf2', sepia: '#e4d3a8' };
+  
+  function buildCoverGrid(containerId) {
+    document.getElementById(containerId).innerHTML = coverOpts.map(o => `
+      <div class="option-card ${o.v === state.customization.cover ? 'selected' : ''}" data-value="${o.v}">
+        <div class="swatch" style="${coverSwatches[o.v]}"></div>
+        <div><div class="opt-name">${o.name}</div><div class="opt-desc">${o.desc}</div></div>
+      </div>
+    `).join('');
+    document.getElementById(containerId).querySelectorAll('.option-card').forEach(card => {
+      card.onclick = () => {
+        document.querySelectorAll(`#${containerId} .option-card`).forEach(c => c.classList.remove('selected'));
+        card.classList.add('selected');
+        state.customization.cover = card.dataset.value;
+        if (containerId === 'cover-options') updatePreviewBook();
+        applyCustomization();
+      };
+    });
+  }
+  
+  function buildPaperGrid(containerId, withDesc) {
+    document.getElementById(containerId).innerHTML = paperOpts.map(o => `
+      <div class="option-card ${o.v === state.customization.paper ? 'selected' : ''}" data-value="${o.v}">
+        <div class="swatch" style="${paperSwatches[o.v]}"></div>
+        <div><div class="opt-name">${o.name}</div>${withDesc ? `<div class="opt-desc">${o.desc}</div>` : ''}</div>
+      </div>
+    `).join('');
+    document.getElementById(containerId).querySelectorAll('.option-card').forEach(card => {
+      card.onclick = () => {
+        document.querySelectorAll(`#${containerId} .option-card`).forEach(c => c.classList.remove('selected'));
+        card.classList.add('selected');
+        state.customization.paper = card.dataset.value;
+        applyCustomization();
+      };
+    });
+  }
+  
+  function buildColorGrid(containerId) {
+    document.getElementById(containerId).innerHTML = colorOpts.map(o => `
+      <div class="option-card ${o.v === state.customization.color ? 'selected' : ''}" data-value="${o.v}">
+        <div class="swatch" style="background:${colorSwatches[o.v]}"></div>
+        <div><div class="opt-name">${o.name}</div></div>
+      </div>
+    `).join('');
+    document.getElementById(containerId).querySelectorAll('.option-card').forEach(card => {
+      card.onclick = () => {
+        document.querySelectorAll(`#${containerId} .option-card`).forEach(c => c.classList.remove('selected'));
+        card.classList.add('selected');
+        state.customization.color = card.dataset.value;
+        applyCustomization();
+      };
+    });
+  }
+  
+  function buildFontGrid(containerId) {
+    document.getElementById(containerId).innerHTML = fontOpts.map(o => `
+      <div class="option-card ${o.v === state.customization.font ? 'selected' : ''}" data-value="${o.v}">
+        <div class="opt-name" style="font-family:${o.family}">${o.name}</div>
+      </div>
+    `).join('');
+    document.getElementById(containerId).querySelectorAll('.option-card').forEach(card => {
+      card.onclick = () => {
+        document.querySelectorAll(`#${containerId} .option-card`).forEach(c => c.classList.remove('selected'));
+        card.classList.add('selected');
+        state.customization.font = card.dataset.value;
+        applyCustomization();
+      };
+    });
+  }
+  
+  buildCoverGrid('cover-options');
+  buildPaperGrid('paper-options', true);
+  buildColorGrid('color-options');
+  buildFontGrid('font-options');
+  buildCoverGrid('settings-cover');
+  buildPaperGrid('settings-paper', false);
+  buildColorGrid('settings-color');
+  buildFontGrid('settings-font');
+}
+
+function applyCustomization() {
+  if (state.book && state.screen === 'reader') {
+    const currentLeaf = state.currentLeaf;
+    renderBook();
+    state.currentLeaf = Math.min(currentLeaf, state.totalLeaves);
+    updateLeafStates();
+    updateProgress();
+  }
+}
+
+/* ===== Book Rendering ===== */
+function openReader() {
+  showScreen('reader');
+  document.getElementById('reader-title').textContent = state.book.title;
+  document.getElementById('reader-author').textContent = state.book.author;
+  
+  state.isMobile = window.innerWidth < 768;
+  renderBook();
+  state.currentLeaf = 0;
+  updateLeafStates();
+  updateProgress();
+}
+
+function renderBook() {
+  const container = document.getElementById('leaves');
+  const book3d = document.getElementById('book-3d');
+  container.innerHTML = '';
+  // Remove old page-edges if any
+  book3d.querySelectorAll('.page-edges, .page-edges-left').forEach(e => e.remove());
+  
+  book3d.classList.toggle('mobile', state.isMobile);
+  
+  const stage = document.getElementById('book-stage');
+  const stageRect = stage.getBoundingClientRect();
+  
+  let pageW, pageH;
+  if (state.isMobile) {
+    pageW = Math.min(stageRect.width - 40, 420);
+    pageH = pageW * 1.4;
+  } else {
+    pageW = Math.min((stageRect.width - 80) / 2, 480);
+    pageH = Math.min(pageW * 1.35, stageRect.height - 80);
+    pageW = pageH / 1.35;
+  }
+  
+  book3d.style.width = (state.isMobile ? pageW : pageW * 2) + 'px';
+  book3d.style.height = pageH + 'px';
+  
+  const pages = state.book.pages;
+  // ★ FIX: cloneNode(true) now works because PDF pages are <img> with data URLs,
+  //   not <canvas> elements. Canvas bitmaps were lost during cloneNode.
+  const pageClones = pages.map(p => p.cloneNode(true));
+  
+  if (state.isMobile) {
+    state.totalLeaves = pageClones.length;
+    pageClones.forEach((pageEl, i) => {
+      const leaf = createLeaf([pageEl], i, true);
+      container.appendChild(leaf);
+    });
+  } else {
+    state.totalLeaves = Math.ceil(pageClones.length / 2);
+    for (let i = 0; i < pageClones.length; i += 2) {
+      const front = pageClones[i];
+      const back = pageClones[i + 1] || createBlankPage();
+      const leaf = createLeaf([front, back], i / 2, false);
+      container.appendChild(leaf);
+    }
+  }
+  
+  const edges = document.createElement('div');
+  edges.className = 'page-edges';
+  book3d.appendChild(edges);
+  const edgesLeft = document.createElement('div');
+  edgesLeft.className = 'page-edges-left';
+  book3d.appendChild(edgesLeft);
+}
+
+function createLeaf(pageEls, index, isMobile) {
+  const leaf = document.createElement('div');
+  leaf.className = 'leaf' + (isMobile ? ' mobile-leaf' : '');
+  leaf.dataset.index = index;
+  
+  const front = document.createElement('div');
+  front.className = 'page-face front';
+  front.appendChild(stylePage(pageEls[0], index * (isMobile ? 1 : 2) + 1));
+  
+  const peel = document.createElement('div');
+  peel.className = 'corner-peel tr';
+  front.appendChild(peel);
+  
+  const shadow = document.createElement('div');
+  shadow.className = 'flip-shadow';
+  front.appendChild(shadow);
+  
+  leaf.appendChild(front);
+  
+  if (!isMobile && pageEls[1]) {
+    const back = document.createElement('div');
+    back.className = 'page-face back';
+    back.appendChild(stylePage(pageEls[1], index * 2 + 2));
+    const peel2 = document.createElement('div');
+    peel2.className = 'corner-peel tl';
+    back.appendChild(peel2);
+    const shadow2 = document.createElement('div');
+    shadow2.className = 'flip-shadow';
+    back.appendChild(shadow2);
+    leaf.appendChild(back);
+  } else if (!isMobile) {
+    const back = document.createElement('div');
+    back.className = 'page-face back';
+    back.appendChild(stylePage(createBlankPage(), index * 2 + 2));
+    leaf.appendChild(back);
+  }
+  
+  leaf.addEventListener('click', onLeafClick);
+  front.addEventListener('pointerdown', e => onPointerDown(e, leaf, 'forward'));
+  if (!isMobile) {
+    const backEl = leaf.querySelector('.page-face.back');
+    if (backEl) backEl.addEventListener('pointerdown', e => onPointerDown(e, leaf, 'backward'));
+  }
+  
+  return leaf;
+}
+
+/* ===== FIX: stylePage now removes old classes before adding new ones =====
+   This ensures customization changes apply cleanly on re-renders.         */
+function stylePage(pageEl, pageNumber) {
+  const paper = state.customization.paper;
+  const color = state.customization.color;
+  const font = state.customization.font;
+  
+  // Remove old paper/color classes
+  ['paper-glossy','paper-matte','paper-textured','paper-aged','paper-white','paper-sepia','paper-cream'].forEach(c => {
+    pageEl.classList.remove(c);
+  });
+  pageEl.classList.add(`paper-${paper}`);
+  if (color !== 'cream') pageEl.classList.add(`paper-${color}`);
+  
+  // Remove old font classes and add new
+  const contentEl = pageEl.classList.contains('page-content') ? pageEl : pageEl.querySelector('.page-content');
+  if (contentEl) {
+    ['f-serif','f-classic','f-modern'].forEach(c => contentEl.classList.remove(c));
+    contentEl.classList.add(`f-${font}`);
+  }
+  
+  // Update cover styling
+  const coverEl = pageEl.classList.contains('cover-page') ? pageEl : pageEl.querySelector?.('.cover-page');
+  if (coverEl) {
+    coverEl.className = `cover-page cover-${state.customization.cover}`;
+  }
+  
+  return pageEl;
+}
+
+function createBlankPage() {
+  const div = document.createElement('div');
+  div.className = 'page-content';
+  div.innerHTML = '<div style="height:100%;display:flex;align-items:center;justify-content:center;color:#a89888;font-style:italic;font-family:Cormorant Garamond,serif">❦</div>';
+  return div;
+}
+
+function updateLeafStates() {
+  const leaves = document.querySelectorAll('.leaf');
+  leaves.forEach((leaf, i) => {
+    if (i < state.currentLeaf) {
+      leaf.classList.add('flipped');
+    } else {
+      leaf.classList.remove('flipped');
+    }
+    leaf.style.zIndex = i < state.currentLeaf ? i : (state.totalLeaves - i);
+  });
+}
+
+function updateProgress() {
+  const total = state.totalLeaves;
+  const current = state.currentLeaf + 1;
+  const pct = Math.min(100, (state.currentLeaf / Math.max(1, state.totalLeaves - 1)) * 100);
+  document.getElementById('progress-fill').style.width = pct + '%';
+  document.getElementById('page-current').textContent = `Page ${current}`;
+  document.getElementById('page-total').textContent = `of ${total}`;
+  
+  document.getElementById('prev-btn').disabled = state.currentLeaf === 0;
+  document.getElementById('next-btn').disabled = state.currentLeaf >= state.totalLeaves - 1;
+}
+
+/* ===== Page Flip ===== */
+function flipNext() {
+  if (state.isAnimating || state.currentLeaf >= state.totalLeaves - 1) return;
+  state.isAnimating = true;
+  state.currentLeaf++;
+  updateLeafStates();
+  updateProgress();
+  setTimeout(() => { state.isAnimating = false; }, 800);
+}
+
+function flipPrev() {
+  if (state.isAnimating || state.currentLeaf <= 0) return;
+  state.isAnimating = true;
+  state.currentLeaf--;
+  updateLeafStates();
+  updateProgress();
+  setTimeout(() => { state.isAnimating = false; }, 800);
+}
+
+function onLeafClick(e) {
+  if (state.drag && state.drag.moved) return;
+  if (e.target.closest('.nav-btn')) return;
+}
+
+/* ===== Drag Interaction ===== */
+function onPointerDown(e, leaf, direction) {
+  if (state.isAnimating) return;
+  if (direction === 'forward' && state.currentLeaf >= state.totalLeaves - 1) return;
+  if (direction === 'backward' && state.currentLeaf <= 0) return;
+  
+  const rect = leaf.getBoundingClientRect();
+  const isMobile = state.isMobile;
+  
+  if (direction === 'forward') {
+    if (!isMobile) {
+      const relX = e.clientX - rect.left;
+      if (relX < rect.width * 0.4) return;
+    }
+  } else {
+    const relX = e.clientX - rect.left;
+    if (relX > rect.width * 0.6) return;
+  }
+  
+  e.preventDefault();
+  leaf.setPointerCapture(e.pointerId);
+  leaf.classList.add('dragging');
+  
+  state.drag = {
+    leaf, direction, pointerId: e.pointerId,
+    startX: e.clientX, startY: e.clientY, moved: false,
+    bookRect: document.getElementById('book-3d').getBoundingClientRect(),
+    leafRect: rect
+  };
+  
+  leaf.addEventListener('pointermove', onPointerMove);
+  leaf.addEventListener('pointerup', onPointerUp);
+  leaf.addEventListener('pointercancel', onPointerUp);
+}
+
+function onPointerMove(e) {
+  if (!state.drag) return;
+  const { leaf, direction, bookRect, startX } = state.drag;
+  
+  const dx = e.clientX - startX;
+  if (Math.abs(dx) > 5) state.drag.moved = true;
+  
+  const pageWidth = state.isMobile ? bookRect.width : bookRect.width / 2;
+  const spineX = state.isMobile ? bookRect.left : bookRect.left + bookRect.width / 2;
+  const cursorX = e.clientX;
+  const relX = cursorX - spineX;
+  
+  let angle;
+  if (direction === 'forward') {
+    angle = -180 * (1 - relX / pageWidth);
+    angle = Math.max(-180, Math.min(0, angle));
+  } else {
+    angle = 180 * relX / pageWidth;
+    angle = Math.max(-180, Math.min(0, angle));
+  }
+  
+  leaf.style.transform = `rotateY(${angle}deg)`;
+  
+  const flipProgress = Math.abs(angle) / 180;
+  const shadow = leaf.querySelector('.flip-shadow');
+  if (shadow) shadow.style.opacity = flipProgress * 0.6;
+}
+
+function onPointerUp(e) {
+  if (!state.drag) return;
+  const { leaf, direction, moved } = state.drag;
+  
+  leaf.removeEventListener('pointermove', onPointerMove);
+  leaf.removeEventListener('pointerup', onPointerUp);
+  leaf.removeEventListener('pointercancel', onPointerUp);
+  leaf.classList.remove('dragging');
+  
+  const shadow = leaf.querySelector('.flip-shadow');
+  if (shadow) shadow.style.opacity = '';
+  
+  const transform = leaf.style.transform;
+  const match = transform.match(/rotateY\(([-\d.]+)deg\)/);
+  const angle = match ? parseFloat(match[1]) : (direction === 'forward' ? 0 : -180);
+  
+  leaf.style.transform = '';
+  
+  if (!moved) {
+    if (direction === 'forward') flipNext();
+    else flipPrev();
+  } else {
+    const threshold = -90;
+    let shouldComplete;
+    if (direction === 'forward') shouldComplete = angle < threshold;
+    else shouldComplete = angle > threshold;
+    
+    state.isAnimating = true;
+    if (shouldComplete) {
+      if (direction === 'forward') state.currentLeaf++;
+      else state.currentLeaf--;
+    }
+    updateLeafStates();
+    updateProgress();
+    setTimeout(() => { state.isAnimating = false; }, 800);
+  }
+  
+  state.drag = null;
+}
+
+/* ===== Event Listeners ===== */
+function setupEventListeners() {
+  const uploadZone = document.getElementById('upload-zone');
+  const fileInput = document.getElementById('file-input');
+  
+  uploadZone.addEventListener('click', () => fileInput.click());
+  uploadZone.addEventListener('dragover', e => { e.preventDefault(); uploadZone.classList.add('drag-over'); });
+  uploadZone.addEventListener('dragleave', () => uploadZone.classList.remove('drag-over'));
+  uploadZone.addEventListener('drop', e => {
+    e.preventDefault();
+    uploadZone.classList.remove('drag-over');
+    if (e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]);
+  });
+  fileInput.addEventListener('change', e => { if (e.target.files[0]) handleFile(e.target.files[0]); });
+  
+  document.getElementById('sample-btn').addEventListener('click', () => {
+    state.book = {
+      title: SAMPLE_BOOK.title,
+      author: SAMPLE_BOOK.author,
+      pages: SAMPLE_BOOK.pages.map(html => {
+        const div = document.createElement('div');
+        div.innerHTML = html;
+        return div.firstElementChild;
+      }),
+      type: 'sample'
+    };
+    openCustomizeModal();
+  });
+  
+  document.getElementById('start-reading-btn').addEventListener('click', () => {
+    closeCustomizeModal();
+    setTimeout(() => openReader(), 300);
+  });
+  
+  document.getElementById('back-btn').addEventListener('click', () => showScreen('landing'));
+  document.getElementById('prev-btn').addEventListener('click', flipPrev);
+  document.getElementById('next-btn').addEventListener('click', flipNext);
+  document.getElementById('settings-btn').addEventListener('click', () => {
+    document.getElementById('settings-drawer').classList.toggle('open');
+  });
+  document.getElementById('settings-close').addEventListener('click', () => {
+    document.getElementById('settings-drawer').classList.remove('open');
+  });
+  
+  document.getElementById('progress-bar').addEventListener('click', e => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const pct = (e.clientX - rect.left) / rect.width;
+    const target = Math.round(pct * (state.totalLeaves - 1));
+    if (target !== state.currentLeaf) {
+      state.isAnimating = true;
+      state.currentLeaf = target;
+      updateLeafStates();
+      updateProgress();
+      setTimeout(() => { state.isAnimating = false; }, 800);
+    }
+  });
+  
+  document.addEventListener('keydown', e => {
+    if (state.screen !== 'reader') return;
+    if (e.key === 'ArrowLeft') { e.preventDefault(); flipPrev(); }
+    if (e.key === 'ArrowRight') { e.preventDefault(); flipNext(); }
+    if (e.key === 'Escape') document.getElementById('settings-drawer').classList.remove('open');
+  });
+  
+  let resizeTimer;
+  window.addEventListener('resize', () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => {
+      const wasMobile = state.isMobile;
+      state.isMobile = window.innerWidth < 768;
+      if (state.screen === 'reader' && wasMobile !== state.isMobile) {
+        renderBook();
+        state.currentLeaf = Math.min(state.currentLeaf, state.totalLeaves - 1);
+        updateLeafStates();
+        updateProgress();
+      }
+    }, 250);
+  });
+  
+  let touchStart = null;
+  document.getElementById('book-stage').addEventListener('touchstart', e => {
+    if (!state.isMobile) return;
+    touchStart = { x: e.touches[0].clientX, y: e.touches[0].clientY, time: Date.now() };
+  }, { passive: true });
+  
+  document.getElementById('book-stage').addEventListener('touchend', e => {
+    if (!touchStart || !state.isMobile) return;
+    const touch = e.changedTouches[0];
+    const dx = touch.clientX - touchStart.x;
+    const dy = touch.clientY - touchStart.y;
+    const dt = Date.now() - touchStart.time;
+    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5 && dt < 500) {
+      if (!state.drag || !state.drag.moved) {
+        if (dx < 0) flipNext();
+        else flipPrev();
+      }
+    }
+    touchStart = null;
+  }, { passive: true });
+}
+
+/* ===== Init ===== */
+function init() {
+  createAtmosphere();
+  setupAllOptionGroups();
+  setupEventListeners();
+}
+
+init();
+</script>
+</body>
+</html>
